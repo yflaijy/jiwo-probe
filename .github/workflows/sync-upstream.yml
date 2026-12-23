@@ -20,12 +20,12 @@ jobs:
     if: github.repository != 'chnnic/jiwo-probe'
     runs-on: ubuntu-latest
     env:
-      # fork 仓库的 GITHUB_TOKEN 只读，push 用显式 PAT secret
-      SYNC_TOKEN: ${{ secrets.SYNC_PAT }}
+      # 优先使用带 workflow 权限的 SYNC_PAT，未配置时回退到 github.token
+      SYNC_TOKEN: ${{ secrets.SYNC_PAT || github.token }}
     steps:
       - name: Check out user repository
         run: |
-          git clone --depth 50 "https://x-access-token:${SYNC_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" repo
+          git clone "https://x-access-token:${SYNC_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" repo
           cd repo
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
@@ -46,4 +46,7 @@ jobs:
             git diff --name-only --diff-filter=U
             exit 1
           }
-          git push origin "HEAD:${GITHUB_REF_NAME}"
+          git push origin "HEAD:${GITHUB_REF_NAME}" || {
+            echo "::error::推送失败。若本次更新改了 .github/workflows/ 下的文件, 请检查 SYNC_PAT 是否含 workflow 权限或在仓库首页点 Sync fork → Update branch 同步一次。"
+            exit 1
+          }
